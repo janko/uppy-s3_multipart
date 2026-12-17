@@ -10,7 +10,7 @@ module Uppy
     class App
       def initialize(bucket:, prefix: nil, public: nil, options: {}, presigned_host: nil)
         @router = Class.new(Router)
-        @router.opts[:client]  = Client.new(bucket: bucket, presigned_host: presigned_host)
+        @router.opts[:client]  = Client.new(bucket:, presigned_host:)
         @router.opts[:prefix]  = prefix
         @router.opts[:public]  = public
         @router.opts[:options] = options
@@ -59,7 +59,7 @@ module Uppy
             options[:content_disposition] = ContentDisposition.inline(filename) if filename
             options[:acl]                 = "public-read" if opts[:public]
 
-            result = client_call(:create_multipart_upload, key: key, **options)
+            result = client_call(:create_multipart_upload, key:, **options)
 
             { uploadId: result.fetch(:upload_id), key: result.fetch(:key) }
           end
@@ -79,7 +79,7 @@ module Uppy
             key = param!("key")
 
             begin
-              result = client_call(:list_parts, upload_id: upload_id, key: key)
+              result = client_call(:list_parts, upload_id:, key:)
             rescue Aws::S3::Errors::NoSuchUpload
               upload_not_found!
             end
@@ -95,7 +95,7 @@ module Uppy
             part_numbers = param!("partNumbers").split(",")
 
             batch = part_numbers.map do |part_number|
-              result = client_call(:prepare_upload_part, upload_id: upload_id, key: key, part_number: part_number)
+              result = client_call(:prepare_upload_part, upload_id:, key:, part_number:)
               [part_number, result.fetch(:url)]
             end.to_h
 
@@ -106,7 +106,7 @@ module Uppy
           r.get String, String do |upload_id, part_number|
             key = param!("key")
 
-            result = client_call(:prepare_upload_part, upload_id: upload_id, key: key, part_number: part_number)
+            result = client_call(:prepare_upload_part, upload_id:, key:, part_number:)
 
             { url: result.fetch(:url) }
           end
@@ -125,14 +125,14 @@ module Uppy
             end
 
             begin
-              client_call(:complete_multipart_upload, upload_id: upload_id, key: key, parts: parts)
+              client_call(:complete_multipart_upload, upload_id:, key:, parts:)
             rescue Aws::S3::Errors::NoSuchUpload
               upload_not_found!
             end
 
-            object_url = client_call(:object_url, key: key, public: opts[:public])
+            object_url = client_call(:object_url, key:, public: opts[:public])
 
-            { location: object_url, key: key }
+            { location: object_url, key: }
           end
 
           # DELETE /s3/multipart/:uploadId
@@ -140,7 +140,7 @@ module Uppy
             key = param!("key")
 
             begin
-              client_call(:abort_multipart_upload, upload_id: upload_id, key: key)
+              client_call(:abort_multipart_upload, upload_id:, key:)
             rescue Aws::S3::Errors::NoSuchUpload
               upload_not_found!
             end

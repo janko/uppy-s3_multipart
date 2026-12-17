@@ -10,54 +10,53 @@ module Uppy
         @presigned_client = build_presigned_client(bucket.client, presigned_host) if presigned_host
       end
 
-      def create_multipart_upload(key:, **options)
-        multipart_upload = object(key).initiate_multipart_upload(**options)
+      def create_multipart_upload(key:, **)
+        multipart_upload = object(key).initiate_multipart_upload(**)
 
         { upload_id: multipart_upload.id, key: multipart_upload.object_key }
       end
 
-      def list_parts(upload_id:, key:, **options)
+      def list_parts(upload_id:, key:, **)
         multipart_upload = multipart_upload(upload_id, key)
-        multipart_parts  = multipart_upload.parts(**options).to_a
+        multipart_parts  = multipart_upload.parts(**).to_a
 
-        multipart_parts.map do |part|
-          { part_number: part.part_number, size: part.size, etag: part.etag }
-        end
+        multipart_parts.map { |part| part.data.to_h.slice(:part_number, :size, :etag) }
       end
 
-      def prepare_upload_part(upload_id:, key:, part_number:, **options)
-        presigned_url = presigner.presigned_url :upload_part,
+      def prepare_upload_part(upload_id:, key:, part_number:, **)
+        presigned_url = presigner.presigned_url(:upload_part,
           bucket: bucket.name,
           key: object(key).key,
-          upload_id: upload_id,
-          part_number: part_number,
+          upload_id:,
+          part_number:,
           body: "",
-          **options
+          **,
+        )
 
         { url: presigned_url }
       end
 
-      def complete_multipart_upload(upload_id:, key:, parts:, **options)
+      def complete_multipart_upload(upload_id:, key:, parts:, **)
         multipart_upload = multipart_upload(upload_id, key)
         multipart_upload.complete(
-          multipart_upload: { parts: parts },
-          **options
+          multipart_upload: { parts: },
+          **
         )
 
-        { location: object_url(key: key) }
+        { location: object_url(key:) }
       end
 
-      def object_url(key:, public: nil, **options)
+      def object_url(key:, public: nil, **)
         if public
-          object(key).public_url(**options)
+          object(key).public_url(**)
         else
-          presigner.presigned_url(:get_object, bucket: bucket.name, key: object(key).key, **options)
+          presigner.presigned_url(:get_object, bucket: bucket.name, key: object(key).key, **)
         end
       end
 
-      def abort_multipart_upload(upload_id:, key:, **options)
+      def abort_multipart_upload(upload_id:, key:, **)
         multipart_upload = multipart_upload(upload_id, key)
-        multipart_upload.abort(**options)
+        multipart_upload.abort(**)
 
         {}
       end
@@ -81,10 +80,8 @@ module Uppy
         endpoint.host = host
 
         Aws::S3::Client.new(
-          credentials:      client.config.credentials,
-          region:           client.config.region,
-          endpoint:         endpoint,
-          force_path_style: client.config.force_path_style,
+          **client.config.to_h.slice(:credentials, :region, :force_path_style),
+          endpoint:,
         )
       end
 

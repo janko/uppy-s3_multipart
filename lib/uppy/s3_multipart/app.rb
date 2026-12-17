@@ -78,7 +78,11 @@ module Uppy
           r.get String do |upload_id|
             key = param!("key")
 
-            result = client_call(:list_parts, upload_id: upload_id, key: key)
+            begin
+              result = client_call(:list_parts, upload_id: upload_id, key: key)
+            rescue Aws::S3::Errors::NoSuchUpload
+              upload_not_found!
+            end
 
             result.map do |part|
               { PartNumber: part.fetch(:part_number), Size: part.fetch(:size), ETag: part.fetch(:etag) }
@@ -120,7 +124,11 @@ module Uppy
               end
             end
 
-            client_call(:complete_multipart_upload, upload_id: upload_id, key: key, parts: parts)
+            begin
+              client_call(:complete_multipart_upload, upload_id: upload_id, key: key, parts: parts)
+            rescue Aws::S3::Errors::NoSuchUpload
+              upload_not_found!
+            end
 
             object_url = client_call(:object_url, key: key, public: opts[:public])
 
@@ -134,10 +142,7 @@ module Uppy
             begin
               client_call(:abort_multipart_upload, upload_id: upload_id, key: key)
             rescue Aws::S3::Errors::NoSuchUpload
-              error!(
-                "Upload doesn't exist for \"key\" parameter",
-                status: 404
-              )
+              upload_not_found!
             end
 
             {}
@@ -161,6 +166,10 @@ module Uppy
           error! "Missing \"#{name}\" parameter" if value.nil?
 
           value
+        end
+
+        def upload_not_found!
+          error! "Upload doesn't exist for \"key\" parameter", status: 404
         end
 
         def error!(message, status: 400)

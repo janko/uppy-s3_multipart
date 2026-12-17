@@ -193,6 +193,17 @@ describe Uppy::S3Multipart::App do
       assert_equal "Missing \"key\" parameter", JSON.parse(last_response.body)["error"]
     end
 
+    it "returns error response when 'key' parameter is for an upload that doesn't exist" do
+      @s3.stub_responses(:list_parts, 'NoSuchUpload')
+
+      get "/s3/multipart/foo", { key: "bar" }
+
+      assert_equal 404,                last_response.status
+      assert_equal "application/json", last_response.headers["Content-Type"]
+
+      assert_equal "Upload doesn't exist for \"key\" parameter", JSON.parse(last_response.body)["error"]
+    end
+
     it "handles :options as a hash" do
       @endpoint = Uppy::S3Multipart::App.new(bucket: @bucket, options: {
         list_parts: { max_parts: 5 }
@@ -400,6 +411,19 @@ describe Uppy::S3Multipart::App do
 
       assert_equal 415, last_response.status
       assert_empty @s3.api_requests
+    end
+
+    it "returns error response when 'key' parameter is for an upload that doesn't exist" do
+      @s3.stub_responses(:complete_multipart_upload, 'NoSuchUpload')
+
+      post "/s3/multipart/foo/complete",
+        JSON.generate({ parts: [{ PartNumber: 1, ETag: "etag1" }] }),
+        query_params: { key: "bar" }
+
+      assert_equal 404,                last_response.status
+      assert_equal "application/json", last_response.headers["Content-Type"]
+
+      assert_equal "Upload doesn't exist for \"key\" parameter", JSON.parse(last_response.body)["error"]
     end
 
     it "returns error response when 'parts' parameter is missing" do

@@ -80,7 +80,7 @@ module Uppy
         endpoint.host = host
 
         Aws::S3::Client.new(
-          **client.config.to_h.slice(:credentials, :region, :force_path_style),
+          **%i[credentials region force_path_style].to_h { |name| [name, client.config.public_send(name)] },
           endpoint:,
         )
       end
